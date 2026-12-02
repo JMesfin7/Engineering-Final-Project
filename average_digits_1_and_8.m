@@ -34,3 +34,39 @@ title('Average "1"');
 subplot(1, 2, 2);
 imagesc(avg8_img); colormap gray; axis image off; colorbar;
 title('Average "8"');
+
+%% Classification test: can brightness tell a 1 from an 8?
+
+% ---- 1. Split the images into a training set and a test set ----
+rng(1);                              % same random split every run
+n        = numel(labels);
+order    = randperm(n);              % shuffle the image numbers
+nTrain   = round(0.7 * n);           % 70% for training
+trainIdx = order(1:nTrain);
+testIdx  = order(nTrain+1:end);      % 30% for testing
+
+% ---- 2. Build the averages from the TRAINING images only ----
+trainLabels = labels(trainIdx);
+trainPixels = pixels(trainIdx, :);
+train_avg1  = mean(trainPixels(trainLabels == 1, :), 1);
+train_avg8  = mean(trainPixels(trainLabels == 8, :), 1);
+
+% ---- 3. Classify each TEST image by the closer average ----
+testLabels = labels(testIdx);
+testPixels = pixels(testIdx, :);
+
+dist1 = sum((testPixels - train_avg1).^2, 2);   % distance to average 1
+dist8 = sum((testPixels - train_avg8).^2, 2);   % distance to average 8
+
+predicted = 8 * ones(size(testLabels));          % start by guessing 8
+predicted(dist1 < dist8) = 1;                    % switch to 1 where closer
+
+% ---- 4. Score the guesses ----
+accuracy = mean(predicted == testLabels) * 100;
+fprintf('\nAccuracy on %d test images: %.1f%%\n', numel(testLabels), accuracy);
+
+% Confusion counts: what was it, and what did we call it?
+fprintf('1 called 1: %d   1 called 8: %d\n', ...
+    sum(testLabels==1 & predicted==1), sum(testLabels==1 & predicted==8));
+fprintf('8 called 8: %d   8 called 1: %d\n', ...
+    sum(testLabels==8 & predicted==8), sum(testLabels==8 & predicted==1));
