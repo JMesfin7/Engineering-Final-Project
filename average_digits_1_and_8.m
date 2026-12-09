@@ -2,6 +2,7 @@
 % ENGE 1215 Final Project
 %
 % TEAM
+%   Jonathan Mesfin
 %   Marques Webster
 %   Al-Farouq Mohamed
 %
