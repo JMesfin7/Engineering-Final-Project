@@ -70,3 +70,65 @@ fprintf('1 called 1: %d   1 called 8: %d\n', ...
     sum(testLabels==1 & predicted==1), sum(testLabels==1 & predicted==8));
 fprintf('8 called 8: %d   8 called 1: %d\n', ...
     sum(testLabels==8 & predicted==8), sum(testLabels==8 & predicted==1));
+
+%% Logistic regression: probability that an image is an 8
+% Each image gets ONE number (a "score"): how much closer it is to the
+% average 8 than to the average 1. Logistic regression then fits an
+% S-shaped curve that turns that score into a probability of being an 8.
+
+% ---- 1. One score per image, using the TRAINING averages ----
+trainDist1 = sum((trainPixels - train_avg1).^2, 2);
+trainDist8 = sum((trainPixels - train_avg8).^2, 2);
+trainScore = trainDist1 - trainDist8;      % > 0 means closer to the average 8
+testScore  = dist1 - dist8;                % same score for the test images
+
+% Standardize (mean 0, std 1) so the fitting works on sensible numbers
+mu = mean(trainScore);
+sd = std(trainScore);
+xTrain = (trainScore - mu) / sd;
+xTest  = (testScore  - mu) / sd;
+
+yTrain = double(trainLabels == 8);         % 1 = it's an 8, 0 = it's a 1
+yTest  = double(testLabels  == 8);
+
+% ---- 2. Fit the logistic curve p = 1 / (1 + exp(-(b0 + b1*x))) ----
+% Gradient descent: nudge b0 and b1 to make the curve fit the training
+% labels better, repeated many times.
+sigmoid = @(z) 1 ./ (1 + exp(-z));
+b0 = 0;  b1 = 0;  learnRate = 0.5;
+for iter = 1:5000
+    p  = sigmoid(b0 + b1 * xTrain);        % current predicted probabilities
+    b0 = b0 - learnRate * mean(p - yTrain);
+    b1 = b1 - learnRate * mean((p - yTrain) .* xTrain);
+end
+
+% ---- 3. Classify the test images: probability > 0.5 means "8" ----
+pTest = sigmoid(b0 + b1 * xTest);
+logisticPred = 1 + 7 * (pTest > 0.5);      % 1 or 8
+logisticAcc  = mean(logisticPred == testLabels) * 100;
+fprintf('\nLogistic regression accuracy on %d test images: %.1f%%\n', ...
+    numel(testLabels), logisticAcc);
+
+xBoundary = -b0 / b1;                      % score where p = 0.5
+
+% ---- 4. Graph ----
+figure;
+hold on;
+jitter = 0.03 * randn(size(yTest));        % spread the dots so they don't overlap
+scatter(xTest(yTest == 0), yTest(yTest == 0) + jitter(yTest == 0), 15, ...
+    [0.00 0.45 0.74], 'filled', 'MarkerFaceAlpha', 0.4);
+scatter(xTest(yTest == 1), yTest(yTest == 1) + jitter(yTest == 1), 15, ...
+    [0.85 0.33 0.10], 'filled', 'MarkerFaceAlpha', 0.4);
+
+xCurve = linspace(min(xTest), max(xTest), 300);
+plot(xCurve, sigmoid(b0 + b1 * xCurve), 'Color', [0.30 0.65 0.20], 'LineWidth', 2.5);
+yline(0.5, '--', 'p = 0.5');
+xline(xBoundary, ':', 'Decision boundary', 'LineWidth', 1.5);
+
+ylim([-0.15 1.15]);
+xlabel('Score: closer to average 1  \leftarrow   \rightarrow  closer to average 8 (standardized)');
+ylabel('Probability the image is an 8');
+title(sprintf('Logistic regression, 1 vs 8 (test accuracy %.1f%%)', logisticAcc));
+legend({'Actual 1', 'Actual 8', 'Fitted logistic curve'}, 'Location', 'southeast');
+grid on;
+hold off;
